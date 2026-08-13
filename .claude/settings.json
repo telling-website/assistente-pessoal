@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(taskkill //PID 1876 //F)",
+      "Bash(curl -s -m 90 \"http://localhost:8081/index.bundle?platform=ios&dev=true\" -o /tmp/bundle54.js -w \"HTTP_STATUS:%{http_code} SIZE:%{size_download}\\\\n\")",
+      "Bash(curl -s -m 3 -o /dev/null -w \"metro:8081 -> %{http_code}\\\\n\" http://localhost:8081/status)",
+      "Bash(curl -s -m 3 -o /dev/null -w \"backend:3000 -> %{http_code}\\\\n\" http://localhost:3000/health)"
+    ]
+  }
+}

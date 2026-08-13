@@ -1,17 +1,23 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import { NotionService } from './services/notion.js';
-import { FirebaseService } from './services/firebase.js';
+import { NtfyService } from './services/ntfy.js';
 import { NotificationScheduler } from './services/scheduler.js';
 
 dotenv.config();
+
+// DEBUG
+console.log('🔍 Variáveis carregadas:');
+console.log('NOTION_API_KEY:', process.env.NOTION_API_KEY ? '✅ OK' : '❌ VAZIO');
+console.log('NOTION_DATABASE_ID:', process.env.NOTION_DATABASE_ID ? '✅ OK' : '❌ VAZIO');
+console.log('NTFY_TOPIC:', process.env.NTFY_TOPIC ? '✅ OK' : '❌ VAZIO');
 
 const app = express();
 app.use(express.json());
 
 const notion = new NotionService();
-const firebase = new FirebaseService();
-const scheduler = new NotificationScheduler(notion, firebase);
+const ntfy = new NtfyService();
+const scheduler = new NotificationScheduler(notion, ntfy);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -19,8 +25,8 @@ app.get('/health', (req, res) => {
 
 app.post('/task-complete', async (req, res) => {
   try {
-    const { taskId, notionPageId } = req.body;
-    await notion.markTaskAsComplete(notionPageId);
+    const { pageId } = req.body;
+    await notion.markTaskAsComplete(pageId);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: String(error) });

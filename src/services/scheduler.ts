@@ -1,16 +1,16 @@
 import { NotionService } from './notion.js';
-import { FirebaseService } from './firebase.js';
+import { NtfyService } from './ntfy.js';
 
 export class NotificationScheduler {
   private notion: NotionService;
-  private firebase: FirebaseService;
+  private ntfy: NtfyService;
   private checkInterval = 60000; // Verifica a cada 1 minuto
   private notificationMinutes = [15, 5, 0]; // 15 min antes, 5 min antes, AGORA
   private sentNotifications = new Map<string, Set<number>>();
 
-  constructor(notion: NotionService, firebase: FirebaseService) {
+  constructor(notion: NotionService, ntfy: NtfyService) {
     this.notion = notion;
-    this.firebase = firebase;
+    this.ntfy = ntfy;
   }
 
   start() {
@@ -60,28 +60,27 @@ export class NotificationScheduler {
 
     let title = '';
     let body = '';
+    let priority: 3 | 4 | 5 = 3;
+    let tags: string[] = [];
 
     if (minutesBefore === 15) {
-      title = '⏰ Preparando...';
+      title = 'Preparando...';
       body = `Em 15 minutos: ${task.title}`;
+      priority = 3;
+      tags = ['alarm_clock'];
     } else if (minutesBefore === 5) {
-      title = '⚠️ FALTAM 5 MINUTOS!';
+      title = 'FALTAM 5 MINUTOS!';
       body = `Ir para: ${task.title}`;
+      priority = 4;
+      tags = ['warning'];
     } else {
-      title = '🚨 AGORA!';
+      title = 'AGORA!';
       body = `Começar: ${task.title}`;
+      priority = 5;
+      tags = ['rotating_light'];
     }
 
-    // TODO: Enviar para dispositivos do usuário
-    // Por enquanto, apenas loga
-    console.log(`
-╔════════════════════════════════════╗
-║ 📱 NOTIFICAÇÃO - ${minutesBefore === 0 ? 'AGORA' : `${minutesBefore} MIN`}
-╠════════════════════════════════════╣
-║ ${title}
-║ ${body}
-╚════════════════════════════════════╝
-    `);
+    await this.ntfy.send(title, body, priority, tags);
 
     // Marca como enviada
     if (!this.sentNotifications.has(key)) {

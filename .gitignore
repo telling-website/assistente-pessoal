@@ -3,8 +3,11 @@ dist/
 .env
 .env.local
 .env.*.local
+.env.notion
+*firebase-adminsdk*.json
 *.log
 .DS_Store
 .vscode/
 .idea/
 *.swp
+.claude/settings.local.json
