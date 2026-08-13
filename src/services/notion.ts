@@ -6,10 +6,13 @@ interface Task {
   pageId: string;
   title: string;
   scheduledTime: string;
+  status: string;
   completed: boolean;
   isNow: boolean;
   isOverdue: boolean;
 }
+
+const HIDDEN_STATUSES = ['Concluído', 'Imprevisto'];
 
 function getTaskStatus(scheduledTime: string): { isNow: boolean; isOverdue: boolean } {
   const range = parseTimeRange(scheduledTime);
@@ -55,18 +58,20 @@ export class NotionService {
         .map((page: any) => {
           const props = page.properties;
           const scheduledTime = props['Horário']?.rich_text?.[0]?.plain_text || '';
+          const status = props.Status?.select?.name || 'Não iniciado';
           const { isNow, isOverdue } = getTaskStatus(scheduledTime);
           return {
             id: page.id,
             pageId: page.id,
             title: props['Bloco']?.title?.[0]?.plain_text || 'Sem título',
             scheduledTime,
-            completed: props.Status?.select?.name === 'Concluído',
+            status,
+            completed: status === 'Concluído',
             isNow,
             isOverdue,
           };
         })
-        .filter((task: Task) => !task.completed)
+        .filter((task: Task) => !HIDDEN_STATUSES.includes(task.status))
         .sort((a: Task, b: Task) => {
           const ta = parseStartMinutes(a.scheduledTime);
           const tb = parseStartMinutes(b.scheduledTime);
@@ -81,23 +86,31 @@ export class NotionService {
     }
   }
 
-  async markTaskAsComplete(pageId: string): Promise<void> {
+  private async setStatus(pageId: string, status: string): Promise<void> {
     try {
       await this.notion.pages.update({
         page_id: pageId,
         properties: {
-          Status: {
-            select: {
-              name: 'Concluído',
-            },
-          },
+          Status: { select: { name: status } },
         },
       });
-      console.log(`✅ Tarefa ${pageId} marcada como completa`);
+      console.log(`✅ Tarefa ${pageId} → "${status}"`);
     } catch (error) {
-      console.error('❌ Erro ao marcar tarefa:', error);
+      console.error(`❌ Erro ao marcar tarefa como "${status}":`, error);
       throw error;
     }
+  }
+
+  markTaskAsComplete(pageId: string): Promise<void> {
+    return this.setStatus(pageId, 'Concluído');
+  }
+
+  markTaskAsStarted(pageId: string): Promise<void> {
+    return this.setStatus(pageId, 'Em andamento');
+  }
+
+  markTaskAsSkipped(pageId: string): Promise<void> {
+    return this.setStatus(pageId, 'Imprevisto');
   }
 
   async resetDailyStatuses(): Promise<void> {

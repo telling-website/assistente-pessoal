@@ -34,6 +34,26 @@ app.post('/task-complete', async (req, res) => {
   }
 });
 
+app.post('/task-start', async (req, res) => {
+  try {
+    const { pageId } = req.body;
+    await notion.markTaskAsStarted(pageId);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: String(error) });
+  }
+});
+
+app.post('/task-skip', async (req, res) => {
+  try {
+    const { pageId } = req.body;
+    await notion.markTaskAsSkipped(pageId);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: String(error) });
+  }
+});
+
 app.get('/tasks', async (req, res) => {
   try {
     const tasks = await notion.getTodayTasks();
