@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { NotionService } from './services/notion.js';
 import { NtfyService } from './services/ntfy.js';
 import { NotificationScheduler } from './services/scheduler.js';
+import { msUntilNextBrasiliaMidnight } from './services/time.js';
 
 dotenv.config();
 
@@ -42,6 +43,18 @@ app.get('/tasks', async (req, res) => {
   }
 });
 
+function scheduleDailyReset() {
+  const runReset = async () => {
+    await notion.resetDailyStatuses();
+    scheduler.clearSentNotifications();
+  };
+
+  setTimeout(() => {
+    runReset();
+    setInterval(runReset, 24 * 60 * 60 * 1000);
+  }, msUntilNextBrasiliaMidnight());
+}
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
@@ -50,4 +63,7 @@ app.listen(PORT, () => {
 
   scheduler.start();
   console.log('⏰ Agendador de notificações iniciado!');
+
+  scheduleDailyReset();
+  console.log('🔄 Reset diário de tarefas agendado para meia-noite (Brasília)');
 });

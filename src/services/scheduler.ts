@@ -1,5 +1,6 @@
 import { NotionService } from './notion.js';
 import { NtfyService } from './ntfy.js';
+import { getBrasiliaMinutesSinceMidnight, parseStartMinutes } from './time.js';
 
 export class NotificationScheduler {
   private notion: NotionService;
@@ -34,17 +35,13 @@ export class NotificationScheduler {
   private async checkTaskNotifications(task: any) {
     if (!task.scheduledTime) return;
 
-    const taskTime = this.parseTime(task.scheduledTime);
-    if (!taskTime) return;
+    const taskStart = parseStartMinutes(task.scheduledTime);
+    if (taskStart === null) return;
 
-    const now = new Date();
-    const taskDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), taskTime.hours, taskTime.minutes);
+    const nowMinutes = getBrasiliaMinutesSinceMidnight();
 
     for (const minutesBefore of this.notificationMinutes) {
-      const notificationTime = new Date(taskDateTime.getTime() - minutesBefore * 60000);
-      const timeDiff = Math.abs(notificationTime.getTime() - now.getTime());
-
-      if (timeDiff < 30000) { // 30 segundos de tolerância
+      if (nowMinutes === taskStart - minutesBefore) {
         await this.sendNotificationForTask(task, minutesBefore);
       }
     }
@@ -87,25 +84,10 @@ export class NotificationScheduler {
       this.sentNotifications.set(key, new Set());
     }
     this.sentNotifications.get(key)!.add(minutesBefore);
-
-    // Reseta notificações às 23h59
-    this.scheduleReset();
   }
 
-  private parseTime(timeString: string): { hours: number; minutes: number } | null {
-    const match = timeString.match(/(\d{1,2}):(\d{2})/);
-    if (!match) return null;
-    return { hours: parseInt(match[1]), minutes: parseInt(match[2]) };
-  }
-
-  private scheduleReset() {
-    const now = new Date();
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
-    const timeUntilReset = tomorrow.getTime() - now.getTime();
-
-    setTimeout(() => {
-      this.sentNotifications.clear();
-      console.log('🔄 Notificações resetadas para o novo dia');
-    }, timeUntilReset);
+  clearSentNotifications() {
+    this.sentNotifications.clear();
+    console.log('🔄 Notificações resetadas para o novo dia');
   }
 }

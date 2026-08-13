@@ -1,4 +1,5 @@
 import { Client } from '@notionhq/client';
+import { getBrasiliaWeekday, getBrasiliaMinutesSinceMidnight, parseStartMinutes, parseTimeRange } from './time.js';
 
 interface Task {
   id: string;
@@ -10,28 +11,10 @@ interface Task {
   isOverdue: boolean;
 }
 
-const DIAS_DA_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-
-function startMinutes(scheduledTime: string): number | null {
-  const match = scheduledTime.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-  return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-}
-
-function parseTimeRange(scheduledTime: string): { start: number; end: number } | null {
-  const match = scheduledTime.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-  const start = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-  const end = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
-  if (end <= start) return null; // bloco atravessa a meia-noite, não avaliamos
-  return { start, end };
-}
-
 function getTaskStatus(scheduledTime: string): { isNow: boolean; isOverdue: boolean } {
   const range = parseTimeRange(scheduledTime);
   if (!range) return { isNow: false, isOverdue: false };
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowMinutes = getBrasiliaMinutesSinceMidnight();
   return {
     isNow: nowMinutes >= range.start && nowMinutes < range.end,
     isOverdue: nowMinutes >= range.end,
@@ -56,7 +39,7 @@ export class NotionService {
     }
 
     try {
-      const diaDeHoje = DIAS_DA_SEMANA[new Date().getDay()];
+      const diaDeHoje = getBrasiliaWeekday();
 
       const response = await this.notion.databases.query({
         database_id: this.databaseId,
@@ -85,8 +68,8 @@ export class NotionService {
         })
         .filter((task: Task) => !task.completed)
         .sort((a: Task, b: Task) => {
-          const ta = startMinutes(a.scheduledTime);
-          const tb = startMinutes(b.scheduledTime);
+          const ta = parseStartMinutes(a.scheduledTime);
+          const tb = parseStartMinutes(b.scheduledTime);
           if (ta === null && tb === null) return 0;
           if (ta === null) return 1;
           if (tb === null) return -1;
@@ -114,6 +97,28 @@ export class NotionService {
     } catch (error) {
       console.error('❌ Erro ao marcar tarefa:', error);
       throw error;
+    }
+  }
+
+  async resetDailyStatuses(): Promise<void> {
+    if (!this.databaseId) return;
+
+    try {
+      const response = await this.notion.databases.query({ database_id: this.databaseId });
+      const toReset = response.results.filter(
+        (page: any) => page.properties.Status?.select?.name && page.properties.Status.select.name !== 'Não iniciado'
+      );
+
+      for (const page of toReset) {
+        await this.notion.pages.update({
+          page_id: page.id,
+          properties: { Status: { select: { name: 'Não iniciado' } } },
+        });
+      }
+
+      console.log(`🔄 Reset diário: ${toReset.length} tarefa(s) voltaram para "Não iniciado"`);
+    } catch (error) {
+      console.error('❌ Erro no reset diário de tarefas:', error);
     }
   }
 }
